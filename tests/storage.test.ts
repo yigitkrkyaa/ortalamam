@@ -9,6 +9,7 @@ import {
   type StorageLike,
 } from "@/lib/storage";
 import { CURRENT_VERSION } from "@/lib/schemas";
+import { appReducer } from "@/lib/reducer";
 
 function memoryStorage(initial: Record<string, string> = {}): StorageLike & { map: Map<string, string> } {
   const map = new Map(Object.entries(initial));
@@ -93,5 +94,26 @@ describe("storage", () => {
     };
     expect(loadData(throwing).status).toBe("empty");
     expect(saveData(throwing, createDefaultData())).toBe(false);
+  });
+});
+
+describe("simülasyon modu", () => {
+  it("değişiklikler asıl veriye yansımaz, iptalde eski hale döner", () => {
+    const data = createSampleData();
+    const sem = data.semesters[0]!;
+    const course = sem.courses[1]!;
+    let state = appReducer({ data, sim: null }, { type: "startSim" });
+    state = appReducer(state, {
+      type: "data",
+      action: { type: "updateCourse", semesterId: sem.id, courseId: course.id, patch: { grade: "CC" } },
+    });
+    expect(state.data.semesters[0]!.courses[1]!.grade).toBe(course.grade);
+    expect(state.sim!.semesters[0]!.courses[1]!.grade).toBe("CC");
+    const cancelled = appReducer(state, { type: "cancelSim" });
+    expect(cancelled.sim).toBeNull();
+    expect(cancelled.data).toBe(data);
+    const applied = appReducer(state, { type: "applySim" });
+    expect(applied.sim).toBeNull();
+    expect(applied.data.semesters[0]!.courses[1]!.grade).toBe("CC");
   });
 });
