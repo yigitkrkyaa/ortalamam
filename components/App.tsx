@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "r
 import { APP_NAME } from "@/lib/config";
 import { calculateCumulative } from "@/lib/gpa";
 import { appReducer, type DataAction } from "@/lib/reducer";
-import type { AppData, Semester } from "@/lib/schemas";
+import { MAX_SEMESTERS, type AppData, type Semester } from "@/lib/schemas";
 import {
   clearData,
   createDefaultData,
@@ -85,11 +85,33 @@ export default function App() {
     }
   }, [showNotice]);
 
+  const pendingSave = useRef<AppData | null>(null);
+  const flushSave = useCallback(() => {
+    if (pendingSave.current === null) return;
+    if (!saveData(getStorage(), pendingSave.current)) {
+      showNotice("Değişiklikler kaydedilemedi. Verilerini dışa aktararak yedekle.", "error");
+    }
+    pendingSave.current = null;
+  }, [showNotice]);
+
   useEffect(() => {
     if (phase !== "ready") return;
-    const t = window.setTimeout(() => saveData(getStorage(), state.data), 300);
+    pendingSave.current = state.data;
+    const t = window.setTimeout(flushSave, 300);
     return () => window.clearTimeout(t);
-  }, [state.data, phase]);
+  }, [state.data, phase, flushSave]);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flushSave();
+    };
+    window.addEventListener("pagehide", flushSave);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flushSave);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [flushSave]);
 
   useEffect(() => {
     if (!notice) return;
@@ -114,27 +136,46 @@ export default function App() {
   );
 
   const { originalGrades, simChanges, otherSimChanges } = useMemo(() => {
-    if (!state.sim) return { originalGrades: undefined, simChanges: [] as SimChange[], otherSimChanges: false };
+    if (!state.sim) return { originalGrades: undefined, simChanges: [] as SimChange[], otherSimChanges: [] as string[] };
     const grades = new Map<string, string>();
     const originalCourses = new Map<string, { name: string; code: string; credit: string; grade: string }>();
     for (const s of state.data.semesters) for (const c of s.courses) {
       grades.set(c.id, c.grade);
       originalCourses.set(c.id, c);
     }
+    const semName = (s: Semester, i: number) => s.name.trim() || `${i + 1}. Yarıyıl`;
     const changes: SimChange[] = [];
-    let other = JSON.stringify(state.sim.settings) !== JSON.stringify(state.data.settings);
-    let count = 0;
+    const other: string[] = [];
+    const originalSemesters = new Map(state.data.semesters.map((s, i) => [s.id, { s, i }]));
+    const simSemesterIds = new Set(state.sim.semesters.map((s) => s.id));
+    state.sim.semesters.forEach((s, i) => {
+      const o = originalSemesters.get(s.id);
+      if (!o) other.push(`"${semName(s, i)}" dönemi eklendi.`);
+      else if (o.s.name !== s.name) other.push(`"${semName(o.s, o.i)}" dönemi "${semName(s, i)}" olarak yeniden adlandırıldı.`);
+    });
+    state.data.semesters.forEach((s, i) => {
+      if (!simSemesterIds.has(s.id)) other.push(`"${semName(s, i)}" dönemi silindi.`);
+    });
+    if (state.sim.semesters.some((s, i) => originalSemesters.get(s.id)?.i !== i && originalSemesters.has(s.id))) {
+      other.push("Dönemlerin sırası değişti.");
+    }
+    let added = 0;
+    const seen = new Set<string>();
     for (const s of state.sim.semesters) for (const c of s.courses) {
-      count++;
+      seen.add(c.id);
       const o = originalCourses.get(c.id);
       if (!o) {
-        other = true;
+        added++;
         continue;
       }
-      if (o.grade !== c.grade) changes.push({ id: c.id, name: c.name || c.code || "Adsız ders", from: o.grade, to: c.grade });
-      if (o.name !== c.name || o.code !== c.code || o.credit !== c.credit) other = true;
+      const label = c.name || c.code || o.name || o.code || "Adsız ders";
+      if (o.grade !== c.grade) changes.push({ id: c.id, name: label, from: o.grade, to: c.grade });
+      if (o.name !== c.name || o.code !== c.code || o.credit !== c.credit) other.push(`${label}: ders bilgileri değişti.`);
     }
-    if (count !== originalCourses.size || state.sim.semesters.length !== state.data.semesters.length) other = true;
+    const removed = [...originalCourses.keys()].filter((id) => !seen.has(id)).length;
+    if (added > 0) other.push(`${added} ders eklendi.`);
+    if (removed > 0) other.push(`${removed} ders silindi.`);
+    if (JSON.stringify(state.sim.settings) !== JSON.stringify(state.data.settings)) other.push("Ayarlar değişti.");
     return { originalGrades: grades, simChanges: changes, otherSimChanges: other };
   }, [state.sim, state.data]);
 
@@ -153,6 +194,7 @@ export default function App() {
   };
 
   const onClearAll = () => {
+    pendingSave.current = null;
     clearData(getStorage());
     dispatchApp({ type: "replace", data: createDefaultData() });
     setPhase("onboarding");
@@ -292,9 +334,19 @@ export default function App() {
               <p className="card p-6 text-center text-slate-500 dark:text-slate-400">Henüz dönem yok. İlk dönemini ekle.</p>
             )}
 
-            <button type="button" className="btn self-start print:hidden" onClick={addSemester}>
-              <PlusIcon /> Dönem ekle
-            </button>
+            <div className="flex flex-wrap items-center gap-3 print:hidden">
+              <button
+                type="button"
+                className="btn"
+                onClick={addSemester}
+                disabled={active.semesters.length >= MAX_SEMESTERS}
+              >
+                <PlusIcon /> Dönem ekle
+              </button>
+              {active.semesters.length >= MAX_SEMESTERS && (
+                <span className="text-sm text-slate-500 dark:text-slate-400">En fazla {MAX_SEMESTERS} dönem eklenebilir.</span>
+              )}
+            </div>
 
             <div className="grid gap-4 lg:grid-cols-2">
               <TargetCalculator result={result} maxPoints={maxPoints} creditLabel={creditLabel} />

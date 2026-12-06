@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export const CURRENT_VERSION = 1;
+export const MAX_SEMESTERS = 30;
+export const MAX_COURSES_PER_SEMESTER = 100;
 
 export const gradeEntrySchema = z.object({
   letter: z.string().trim().min(1).max(8),
@@ -20,7 +22,7 @@ export const courseSchema = z.object({
 export const semesterSchema = z.object({
   id: z.string().min(1),
   name: z.string().max(80),
-  courses: z.array(courseSchema).max(100),
+  courses: z.array(courseSchema).max(MAX_COURSES_PER_SEMESTER),
 });
 
 export const thresholdsSchema = z.object({
@@ -41,7 +43,7 @@ export const settingsSchema = z.object({
 
 export const appDataSchema = z.object({
   version: z.literal(CURRENT_VERSION),
-  semesters: z.array(semesterSchema).max(30),
+  semesters: z.array(semesterSchema).max(MAX_SEMESTERS),
   settings: settingsSchema,
 });
 

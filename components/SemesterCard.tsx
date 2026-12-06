@@ -1,9 +1,9 @@
 "use client";
 
 import { memo, useCallback, useId, useMemo } from "react";
-import { calculateSemester, formatCredit, formatGpa } from "@/lib/gpa";
+import { calculateSemester, formatCredit, formatGpa, parseCredit } from "@/lib/gpa";
 import type { DataAction } from "@/lib/reducer";
-import type { Course, GradeEntry, Semester } from "@/lib/schemas";
+import { MAX_COURSES_PER_SEMESTER, type Course, type GradeEntry, type Semester } from "@/lib/schemas";
 import { createCourse } from "@/lib/storage";
 import CourseRow from "./CourseRow";
 import { DownIcon, PlusIcon, TrashIcon, UpIcon } from "./icons";
@@ -37,8 +37,8 @@ function SemesterCardInner({
   const result = useMemo(() => calculateSemester(semester.courses, scale), [semester.courses, scale]);
   const totalCredits = useMemo(
     () => semester.courses.reduce((s, c) => {
-      const n = Number(c.credit.replace(",", "."));
-      return Number.isFinite(n) && n > 0 && n <= 30 ? s + n : s;
+      const n = parseCredit(c.credit);
+      return n === null ? s : s + n;
     }, 0),
     [semester.courses],
   );
@@ -58,11 +58,13 @@ function SemesterCardInner({
     (courseId: string) => dispatch({ type: "duplicateCourse", semesterId: sid, courseId }),
     [dispatch, sid],
   );
+  const full = semester.courses.length >= MAX_COURSES_PER_SEMESTER;
   const addCourse = useCallback(() => {
+    if (full) return;
     const course = createCourse();
     dispatch({ type: "addCourse", semesterId: sid, course });
     onFocusCourse(course.id);
-  }, [dispatch, sid, onFocusCourse]);
+  }, [dispatch, sid, onFocusCourse, full]);
   const clearFocus = useCallback(() => onFocusCourse(null), [onFocusCourse]);
 
   return (
@@ -162,9 +164,16 @@ function SemesterCardInner({
         {semester.courses.length === 0 && (
           <p className="py-2 text-sm text-slate-500 dark:text-slate-400">Bu dönemde henüz ders yok.</p>
         )}
-        <button type="button" className="btn mt-3 print:hidden" onClick={addCourse}>
-          <PlusIcon /> Ders ekle
-        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-3 print:hidden">
+          <button type="button" className="btn" onClick={addCourse} disabled={full}>
+            <PlusIcon /> Ders ekle
+          </button>
+          {full && (
+            <span className="text-sm text-slate-500 dark:text-slate-400">
+              Bir döneme en fazla {MAX_COURSES_PER_SEMESTER} ders eklenebilir.
+            </span>
+          )}
+        </div>
       </div>
     </section>
   );

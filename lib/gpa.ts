@@ -32,10 +32,18 @@ export interface GpaResult {
 
 export type CreditError = "empty" | "invalid" | "range";
 
+const DECIMAL_RE = /^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+
+/** Ondalık sayıyı (virgül veya nokta) katı biçimde okur; "0xA", "1e3" gibi gösterimleri reddeder. */
+export function parseDecimal(value: string): number {
+  const trimmed = value.trim();
+  if (!DECIMAL_RE.test(trimmed)) return NaN;
+  return Number(trimmed.replace(",", "."));
+}
+
 export function parseCredit(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined) return null;
-  const n = typeof value === "number" ? value : Number(value.trim().replace(",", "."));
-  if (typeof value === "string" && value.trim() === "") return null;
+  const n = typeof value === "number" ? value : parseDecimal(value);
   if (!Number.isFinite(n) || n <= MIN_CREDIT_EXCLUSIVE || n > MAX_CREDIT) return null;
   return n;
 }
@@ -43,7 +51,7 @@ export function parseCredit(value: number | string | null | undefined): number |
 export function validateCredit(value: string): CreditError | null {
   const trimmed = value.trim();
   if (trimmed === "") return "empty";
-  const n = Number(trimmed.replace(",", "."));
+  const n = parseDecimal(trimmed);
   if (!Number.isFinite(n)) return "invalid";
   if (n <= MIN_CREDIT_EXCLUSIVE || n > MAX_CREDIT) return "range";
   return null;
@@ -103,10 +111,12 @@ export function normalizeName(name: string | undefined): string {
 }
 
 /**
- * Aynı ders kodu veya aynı ders adı taşıyan dersleri gruplar.
+ * Farklı dönemlerde aynı ders kodunu (kod yoksa aynı ders adını) taşıyan dersleri gruplar.
+ * Kodları farklı olan dersler adları aynı olsa da eşleşmez; aynı dönemdeki dersler hiç eşleşmez.
+ * `semesterOf` verilmezse her ders ayrı dönemde sayılır.
  * Dönüş: her dersin (düz listede) grup kimliği.
  */
-export function groupRepeatedCourses(courses: CourseInput[]): number[] {
+export function groupRepeatedCourses(courses: CourseInput[], semesterOf?: number[]): number[] {
   const parent = courses.map((_, i) => i);
   const find = (i: number): number => {
     while (parent[i] !== i) {
@@ -120,20 +130,30 @@ export function groupRepeatedCourses(courses: CourseInput[]): number[] {
     const rb = find(b);
     if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
   };
-  const byCode = new Map<string, number>();
-  const byName = new Map<string, number>();
+  const sem = (i: number) => semesterOf?.[i] ?? i;
+  const codes = courses.map((c) => normalizeCode(c.code));
+  const groupCode = codes.slice();
+  const unionByName = (a: number, b: number) => {
+    const ca = groupCode[find(a)];
+    const cb = groupCode[find(b)];
+    if (ca && cb && ca !== cb) return;
+    union(a, b);
+    groupCode[find(a)] = ca || cb || "";
+  };
+  const byCode = new Map<string, number[]>();
+  const byName = new Map<string, number[]>();
   courses.forEach((c, i) => {
-    const code = normalizeCode(c.code);
+    const code = codes[i]!;
     const name = normalizeName(c.name);
     if (code) {
-      const prev = byCode.get(code);
-      if (prev === undefined) byCode.set(code, i);
-      else union(prev, i);
+      const prev = byCode.get(code) ?? [];
+      for (const j of prev) if (sem(j) !== sem(i)) union(j, i);
+      byCode.set(code, [...prev, i]);
     }
     if (name) {
-      const prev = byName.get(name);
-      if (prev === undefined) byName.set(name, i);
-      else union(prev, i);
+      const prev = byName.get(name) ?? [];
+      for (const j of prev) if (sem(j) !== sem(i) && (!code || !codes[j])) unionByName(j, i);
+      byName.set(name, [...prev, i]);
     }
   });
   return courses.map((_, i) => find(i));
@@ -146,10 +166,14 @@ export function calculateCumulative(
   repeatPolicy: RepeatPolicy = "latest",
 ): GpaResult {
   const flat = semesters.flatMap((s) => s.courses);
+  const semesterIndex = semesters.flatMap((s, si) => s.courses.map(() => si));
   const resolved = flat
     .map((c, i) => resolve(c, scale, i))
     .filter((r): r is ResolvedCourse => r !== null);
-  const groups = groupRepeatedCourses(resolved.map((r) => r.course));
+  const groups = groupRepeatedCourses(
+    resolved.map((r) => r.course),
+    resolved.map((r) => semesterIndex[r.index]!),
+  );
 
   const latestByGroup = new Map<number, ResolvedCourse>();
   const latestPassingByGroup = new Map<number, ResolvedCourse>();

@@ -1,6 +1,6 @@
 "use client";
 
-import { formatCredit, formatGpa, getStanding, type GpaResult, type StandingLevel } from "@/lib/gpa";
+import { formatCredit, formatGpa, getStanding, roundTo, type GpaResult, type StandingLevel } from "@/lib/gpa";
 import type { Thresholds } from "@/lib/schemas";
 import { toHundredScale, YOK_TABLE_IS_APPROXIMATE } from "@/lib/yok-table";
 
@@ -39,7 +39,7 @@ export interface SummaryBarProps {
 export default function SummaryBar({ result, originalResult, thresholds, creditLabel }: SummaryBarProps) {
   const standing = getStanding(result.gpa, thresholds);
   const info = standing ? STANDING[standing] : null;
-  const hundred = toHundredScale(result.gpa === null ? null : Math.round(result.gpa * 100) / 100);
+  const hundred = toHundredScale(result.gpa === null ? null : roundTo(result.gpa, 2));
   const showDiff = originalResult && formatGpa(originalResult.gpa) !== formatGpa(result.gpa);
 
   return (

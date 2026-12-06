@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { BACKUP_KEY, STORAGE_KEY } from "@/lib/config";
+import { BACKUP_KEY, EXAM_KEY, STORAGE_KEY } from "@/lib/config";
 import {
+  clearData,
   createDefaultData,
   createSampleData,
   loadData,
@@ -8,8 +9,8 @@ import {
   saveData,
   type StorageLike,
 } from "@/lib/storage";
-import { CURRENT_VERSION } from "@/lib/schemas";
-import { appReducer } from "@/lib/reducer";
+import { CURRENT_VERSION, MAX_COURSES_PER_SEMESTER, MAX_SEMESTERS } from "@/lib/schemas";
+import { appReducer, dataReducer } from "@/lib/reducer";
 
 function memoryStorage(initial: Record<string, string> = {}): StorageLike & { map: Map<string, string> } {
   const map = new Map(Object.entries(initial));
@@ -115,5 +116,38 @@ describe("simülasyon modu", () => {
     const applied = appReducer(state, { type: "applySim" });
     expect(applied.sim).toBeNull();
     expect(applied.data.semesters[0]!.courses[1]!.grade).toBe("CC");
+  });
+});
+
+describe("sınırlar ve temizleme", () => {
+  it("dönem ve ders sayısı şema sınırını aşamaz", () => {
+    let data = createDefaultData();
+    for (let i = 0; i < MAX_SEMESTERS + 5; i++) data = dataReducer(data, { type: "addSemester" });
+    expect(data.semesters).toHaveLength(MAX_SEMESTERS);
+    const sid = data.semesters[0]!.id;
+    for (let i = 0; i < MAX_COURSES_PER_SEMESTER + 5; i++) data = dataReducer(data, { type: "addCourse", semesterId: sid });
+    expect(data.semesters[0]!.courses).toHaveLength(MAX_COURSES_PER_SEMESTER);
+    const cid = data.semesters[0]!.courses[0]!.id;
+    data = dataReducer(data, { type: "duplicateCourse", semesterId: sid, courseId: cid });
+    expect(data.semesters[0]!.courses).toHaveLength(MAX_COURSES_PER_SEMESTER);
+    const s = memoryStorage();
+    expect(saveData(s, data)).toBe(true);
+    expect(loadData(s).status).toBe("ok");
+  });
+
+  it("geçersiz veriyi kaydetmez, eski kaydı korur", () => {
+    const s = memoryStorage();
+    const good = createSampleData();
+    saveData(s, good);
+    const tooMany = { ...good, semesters: Array.from({ length: MAX_SEMESTERS + 1 }, () => good.semesters[0]!) };
+    expect(saveData(s, tooMany)).toBe(false);
+    expect(loadData(s)).toMatchObject({ status: "ok", data: good });
+  });
+
+  it("tümünü sil, vize/final hesaplayıcı verisini de siler", () => {
+    const s = memoryStorage({ [STORAGE_KEY]: "{}", [EXAM_KEY]: "{}" });
+    clearData(s);
+    expect(s.map.has(STORAGE_KEY)).toBe(false);
+    expect(s.map.has(EXAM_KEY)).toBe(false);
   });
 });

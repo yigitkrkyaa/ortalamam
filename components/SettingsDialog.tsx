@@ -138,8 +138,8 @@ export default function SettingsDialog({ open, settings, dispatch, onClose }: Se
                 </label>
               </div>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Aynı ders kodu veya aynı ders adı birden fazla dönemde varsa tekrar sayılır. &quot;Son&quot;, dönem sırasına göre
-                belirlenir.
+                Farklı dönemlerde aynı ders kodu (kod yoksa aynı ders adı) varsa tekrar sayılır. Aynı dönemdeki dersler
+                eşleşmez. &quot;Son&quot;, dönem sırasına göre belirlenir.
               </p>
             </fieldset>
 

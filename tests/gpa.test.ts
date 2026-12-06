@@ -247,3 +247,64 @@ describe("yardımcılar", () => {
     expect(toHundredScale(null)).toBeNull();
   });
 });
+
+describe("canlı hata düzeltmeleri", () => {
+  const S2 = STANDARD_SCALE;
+
+  it("aynı dönemde aynı adlı farklı kodlu dersler ayrı sayılır", () => {
+    const sem = [
+      {
+        courses: [
+          { code: "MAT101", name: "Matematik", credit: 3, grade: "AA" },
+          { code: "FIZ101", name: "Matematik", credit: 3, grade: "FF" },
+        ],
+      },
+    ];
+    expect(calculateCumulative(sem, S2).gpa).toBeCloseTo(2);
+  });
+
+  it("aynı dönemde aynı kodlu dersler birleşmez, farklı dönemde birleşir", () => {
+    const same = [
+      {
+        courses: [
+          { code: "SEC100", name: "Seçmeli", credit: 3, grade: "AA" },
+          { code: "SEC100", name: "Seçmeli", credit: 3, grade: "CC" },
+        ],
+      },
+    ];
+    expect(calculateCumulative(same, S2).gpa).toBeCloseTo(3);
+    const across = [{ courses: [{ code: "SEC100", credit: 3, grade: "FF" }] }, { courses: [{ code: "sec 100", credit: 3, grade: "AA" }] }];
+    expect(calculateCumulative(across, S2).gpa).toBeCloseTo(4);
+  });
+
+  it("farklı kodlu dersler farklı dönemlerde aynı ada sahip olsa da eşleşmez; kodsuz ders adla eşleşir", () => {
+    const g = groupRepeatedCourses([
+      { code: "MAT101", name: "Matematik", credit: 3, grade: "FF" },
+      { code: "MAT102", name: "Matematik", credit: 3, grade: "AA" },
+      { name: "Matematik", credit: 3, grade: "BB" },
+    ]);
+    expect(g[0]).not.toBe(g[1]);
+    expect(g[2]).toBe(g[0]);
+  });
+
+  it("kredi alanı onaltılık ve bilimsel gösterimi reddeder", () => {
+    expect(parseCredit("0xA")).toBeNull();
+    expect(validateCredit("0xA")).toBe("invalid");
+    expect(validateCredit("1e1")).toBe("invalid");
+    expect(parseCredit("2,5")).toBe(2.5);
+    expect(parseCredit(".5")).toBe(0.5);
+    expect(parseCredit(" 3 ")).toBe(3);
+  });
+});
+
+describe("YÖK karşılığı yuvarlama", () => {
+  it("özetteki 2 basamaklı GANO ile aynı değeri kullanır", () => {
+    const r = calculateCumulative(
+      [{ courses: [{ credit: 0.185, grade: "AA" }, { credit: 0.815, grade: "BB" }] }],
+      STANDARD_SCALE,
+    );
+    expect(formatGpa(r.gpa)).toBe("3.19");
+    expect(roundTo(r.gpa!, 2)).toBe(3.19);
+    expect(toHundredScale(roundTo(r.gpa!, 2))).toBe(toHundredScale(3.19));
+  });
+});
