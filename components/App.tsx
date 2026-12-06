@@ -19,6 +19,7 @@ import {
 } from "@/lib/storage";
 import ConfirmDialog from "./ConfirmDialog";
 import { PlusIcon, SettingsIcon } from "./icons";
+import ExamCalculator from "./ExamCalculator";
 import ImportExport, { SHARE_HASH_PREFIX } from "./ImportExport";
 import SemesterCard from "./SemesterCard";
 import SettingsDialog from "./SettingsDialog";
@@ -305,6 +306,8 @@ export default function App() {
                 onNotice={showNotice}
               />
             </div>
+
+            <ExamCalculator />
 
             <Charts semesters={active.semesters} scale={scale} repeatPolicy={repeatPolicy} />
           </div>
