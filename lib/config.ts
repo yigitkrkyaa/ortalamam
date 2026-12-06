@@ -6,6 +6,7 @@ export const APP_DESCRIPTION =
 export const STORAGE_KEY = "ortalamam-data";
 export const BACKUP_KEY = "ortalamam-backup";
 export const THEME_KEY = "ortalamam-theme";
+export const EXAM_KEY = "ortalamam-exam";
 
 export function getSiteUrl(): string {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;
