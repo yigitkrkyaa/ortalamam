@@ -1,5 +1,5 @@
 import { cloneScale, SCALE_PRESETS } from "./grade-scales";
-import type { AppData, Course, GradeEntry, ScaleId, Settings } from "./schemas";
+import { MAX_COURSES_PER_SEMESTER, MAX_SEMESTERS, type AppData, type Course, type GradeEntry, type ScaleId, type Settings } from "./schemas";
 import { createCourse, createId, createSemester } from "./storage";
 
 export type DataAction =
@@ -22,6 +22,7 @@ function mapSemester(data: AppData, id: string, fn: (s: AppData["semesters"][num
 export function dataReducer(data: AppData, action: DataAction): AppData {
   switch (action.type) {
     case "addSemester": {
+      if (data.semesters.length >= MAX_SEMESTERS) return data;
       const name = action.name ?? `${data.semesters.length + 1}. Yarıyıl`;
       return { ...data, semesters: [...data.semesters, createSemester(name, [createCourse()])] };
     }
@@ -38,10 +39,11 @@ export function dataReducer(data: AppData, action: DataAction): AppData {
       return { ...data, semesters };
     }
     case "addCourse":
-      return mapSemester(data, action.semesterId, (s) => ({
-        ...s,
-        courses: [...s.courses, action.course ?? createCourse()],
-      }));
+      return mapSemester(data, action.semesterId, (s) =>
+        s.courses.length >= MAX_COURSES_PER_SEMESTER
+          ? s
+          : { ...s, courses: [...s.courses, action.course ?? createCourse()] },
+      );
     case "updateCourse":
       return mapSemester(data, action.semesterId, (s) => ({
         ...s,
@@ -55,7 +57,7 @@ export function dataReducer(data: AppData, action: DataAction): AppData {
     case "duplicateCourse":
       return mapSemester(data, action.semesterId, (s) => {
         const i = s.courses.findIndex((c) => c.id === action.courseId);
-        if (i < 0) return s;
+        if (i < 0 || s.courses.length >= MAX_COURSES_PER_SEMESTER) return s;
         const courses = [...s.courses];
         courses.splice(i + 1, 0, { ...s.courses[i]!, id: action.newId ?? createId() });
         return { ...s, courses };

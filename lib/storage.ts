@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BACKUP_KEY, STORAGE_KEY } from "./config";
+import { BACKUP_KEY, EXAM_KEY, STORAGE_KEY } from "./config";
 import { DEFAULT_THRESHOLDS, STANDARD_SCALE, cloneScale } from "./grade-scales";
 import {
   CURRENT_VERSION,
@@ -146,7 +146,7 @@ export function loadData(storage: StorageLike | null | undefined): LoadResult {
 }
 
 export function saveData(storage: StorageLike | null | undefined, data: AppData): boolean {
-  if (!storage) return false;
+  if (!storage || !appDataSchema.safeParse(data).success) return false;
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(data));
     return true;
@@ -158,6 +158,7 @@ export function saveData(storage: StorageLike | null | undefined, data: AppData)
 export function clearData(storage: StorageLike | null | undefined): void {
   try {
     storage?.removeItem(STORAGE_KEY);
+    storage?.removeItem(EXAM_KEY);
   } catch {
     // yok say
   }

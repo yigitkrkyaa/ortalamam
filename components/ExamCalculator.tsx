@@ -46,11 +46,33 @@ export default function ExamCalculator() {
     loaded.current = true;
   }, []);
 
+  const pending = useRef<ExamDraft | null>(null);
   useEffect(() => {
     if (!loaded.current) return;
-    const t = window.setTimeout(() => saveExamDraft(window.localStorage, draft), 300);
+    pending.current = draft;
+    const t = window.setTimeout(() => {
+      saveExamDraft(window.localStorage, draft);
+      pending.current = null;
+    }, 300);
     return () => window.clearTimeout(t);
   }, [draft]);
+
+  useEffect(() => {
+    const flush = () => {
+      if (pending.current === null) return;
+      saveExamDraft(window.localStorage, pending.current);
+      pending.current = null;
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, []);
 
   const patchComponent = (cid: string, patch: Partial<ExamDraftComponent>) =>
     setDraft((d) => ({ ...d, components: d.components.map((c) => (c.id === cid ? { ...c, ...patch } : c)) }));

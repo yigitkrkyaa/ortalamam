@@ -53,7 +53,7 @@ function CourseRowInner({
   }, [autoFocus, onFocused]);
 
   const touched = course.name.trim() !== "" || course.credit.trim() !== "" || course.grade !== "" || course.code.trim() !== "";
-  const nameError = touched && course.name.trim() === "" ? "Ders adı boş olamaz." : null;
+  const nameError = touched && course.name.trim() === "" && course.code.trim() === "" ? "Ders adı veya kodu gir." : null;
   const creditCode = touched ? validateCredit(course.credit) : null;
   const creditError = creditCode ? CREDIT_ERRORS[creditCode] : null;
   const gradeMissing = course.grade !== "" && !findGrade(scale, course.grade);
@@ -83,7 +83,7 @@ function CourseRowInner({
           : "border-slate-200 dark:border-slate-800"
       }`}
     >
-      <div className="order-2 col-span-2 md:order-none md:col-span-1 print:col-span-1">
+      <div className="col-span-2 md:col-span-1 print:col-span-1">
         <label htmlFor={`${id}-code`} className={labelCls}>
           Ders kodu
         </label>
@@ -99,7 +99,7 @@ function CourseRowInner({
           onKeyDown={onKeyDown}
         />
       </div>
-      <div className="order-1 col-span-6 md:order-none md:col-span-1 print:col-span-1">
+      <div className="col-span-4 md:col-span-1 print:col-span-1">
         <label htmlFor={`${id}-name`} className={labelCls}>
           Ders adı
         </label>

@@ -13,7 +13,7 @@ export interface WhatIfBannerProps {
   originalGpa: number | null;
   simGpa: number | null;
   changes: SimChange[];
-  otherChanges: boolean;
+  otherChanges: string[];
   onApply: () => void;
   onCancel: () => void;
 }
@@ -44,14 +44,16 @@ export default function WhatIfBanner({ originalGpa, simGpa, changes, otherChange
           </button>
         </div>
       </div>
-      {(changes.length > 0 || otherChanges) && (
+      {(changes.length > 0 || otherChanges.length > 0) && (
         <ul className="mt-2 list-inside list-disc text-sm" aria-live="polite">
           {changes.map((c) => (
             <li key={c.id}>
               {c.name}: {c.from || "notsuz"} yerine {c.to || "notsuz"}
             </li>
           ))}
-          {otherChanges && <li>Not dışında başka değişiklikler de var.</li>}
+          {otherChanges.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
         </ul>
       )}
     </section>

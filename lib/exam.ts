@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { EXAM_KEY } from "./config";
+import { parseDecimal } from "./gpa";
 import { createId, type StorageLike } from "./storage";
 
 export interface ExamComponentInput {
@@ -147,7 +148,7 @@ export function createDefaultExamDraft(): ExamDraft {
 }
 
 export function parseNumber(v: string): number {
-  return v.trim() === "" ? NaN : Number(v.replace(",", "."));
+  return parseDecimal(v);
 }
 
 export function evaluateDraft(draft: ExamDraft): ExamResult {
