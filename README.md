@@ -9,6 +9,7 @@ Türk üniversite öğrencileri için **GANO** (Genel Ağırlıklı Not Ortalama
 - Dönem başına YANO ve kredi toplamı, sabit üst özet çubuğunda GANO
 - Ayarlanabilir eşiklerle durum etiketi (Yüksek Onur / Onur / Başarılı / Başarısız)
 - Hedef GANO hesaplayıcı
+- Vize/final hesaplayıcı: ağırlıklı bileşenler, final barajı ve düzenlenebilir harf aralıklarıyla her harf için finalden gereken puan
 - "Ya şöyle olsaydı?" simülasyonu (değişiklikler uygulanana kadar kaydedilmez)
 - Dönemlik YANO/GANO grafiği ve not dağılımı grafiği
 - Özelleştirilebilir not tablosu (standart ve artı/eksi şablonları)
