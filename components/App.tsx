@@ -18,7 +18,7 @@ import {
   validateAppData,
 } from "@/lib/storage";
 import ConfirmDialog from "./ConfirmDialog";
-import { PlusIcon, SettingsIcon } from "./icons";
+import { GitHubIcon, PlusIcon, SettingsIcon } from "./icons";
 import ExamCalculator from "./ExamCalculator";
 import ImportExport, { SHARE_HASH_PREFIX } from "./ImportExport";
 import SemesterCard from "./SemesterCard";
@@ -366,8 +366,35 @@ export default function App() {
         )}
       </main>
 
-      <footer className="mt-10 border-t border-slate-200 pt-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-        Hesaplamalar bilgilendirme amaçlıdır. Kesin sonuç için üniversitenin öğrenci bilgi sistemini esas al.
+      <footer className="mt-10 space-y-2 border-t border-slate-200 pt-4 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+        <p>Hesaplamalar bilgilendirme amaçlıdır. Kesin sonuç için üniversitenin öğrenci bilgi sistemini esas al.</p>
+        <p className="mx-auto max-w-2xl">
+          Notların yalnızca bu tarayıcının localStorage alanında saklanır, sunucuya gönderilmez; çerez ve analitik
+          kullanılmaz. Paylaşım linki notlarını sıkıştırılmış olarak URL&apos;nin içinde taşır, bu yüzden linke sahip
+          herkes notlarını görebilir.
+        </p>
+        <nav
+          aria-label="Altbilgi bağlantıları"
+          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 print:hidden"
+        >
+          <a
+            href="https://github.com/yigitkrkyaa/ortalamam/issues/new"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded py-1 font-medium text-indigo-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-indigo-300"
+          >
+            Geri bildirim gönder
+          </a>
+          <a
+            href="https://github.com/yigitkrkyaa/ortalamam"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded py-1 font-medium text-indigo-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-500 dark:text-indigo-300"
+          >
+            <GitHubIcon width={14} height={14} />
+            Kaynak kodu
+          </a>
+        </nav>
       </footer>
 
       <SettingsDialog
